@@ -1,15 +1,33 @@
+
 workflows:
   samaim:
-    name: SamAim Build
-    instance_type: mac_mini
-    max_build_duration: 30
+    name: SamAim Android Build
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
     environment:
       java: 17
-      android_sdk: latest
+
     scripts:
-      - name: Gradle wrapper
-        script: gradle wrapper --gradle-version 8.7
+      - name: Check project files
+        script: |
+          set -eu
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          test -f gradlew || gradle wrapper --gradle-version 8.7
+          chmod +x gradlew
+
       - name: Build debug APK
-        script: ./gradlew assembleDebug --no-daemon
+        script: |
+          set +e
+          ./gradlew assembleDebug --no-daemon
+          RESULT=$?
+          if [ "$RESULT" -ne 0 ]; then
+            echo "Build failed. Check the Gradle errors above."
+            exit "$RESULT"
+          fi
+
     artifacts:
       - app/build/outputs/apk/debug/*.apk
+      - app/build/outputs/**/*.aab
